@@ -373,11 +373,11 @@
 }
 
 /* Options as a segmented control, the workload tabs' look: a frame, the
-   chosen option raised, sized to its options. */
+   chosen option raised. Every frame takes the line's width, so a frame whose
+   options wrap stands in line with the rest. */
 .picker__options {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
-  justify-self: start;
   max-width: 100%;
   padding: 2px;
   border: 1px solid var(--st-line);
@@ -549,10 +549,28 @@
   text-overflow: ellipsis;
 }
 
+/* The value, and under it, on the setup's line, its median and how many runs it rests on. */
 .board__value {
+  display: grid;
+  justify-items: end;
   font-family: var(--st-font-mono);
   font-size: 1.0625rem;
   font-weight: var(--st-font-weight-medium);
+}
+
+.board__stats {
+  font-family: var(--st-font-sans);
+  font-size: var(--st-font-size-sm);
+  font-weight: normal;
+  color: var(--st-muted);
+  white-space: nowrap;
+}
+
+/* A phone keeps the name: the median goes to the tooltip, the runs stay. */
+@media (max-width: 480px) {
+  .board__median {
+    display: none;
+  }
 }
 
 .board__unit {

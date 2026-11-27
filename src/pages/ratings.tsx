@@ -40,9 +40,17 @@ const unpublishedOf = (proto: string) => [...compat.not_measured, ...compat.with
 
 const CARDS: ProtocolCard[] = PROTOCOLS.map((proto) => ({proto, engines: subjectsOf(compat, proto).length}));
 
-/** The conformity engines of a protocol, the storage engines' builds included: whose runs the benchmarks show. */
+/**
+ * The engines of a protocol as the conformity export knows them, published or
+ * not (storage engines' builds and the held back included): whose runs the
+ * benchmarks show. A run is speed, whatever its conformity row's fate.
+ */
 const enginesOf = (proto: string) =>
-  new Set([...compat.rows, ...compat.access_methods.rows].filter((r) => r.protocol === proto).map((r) => r.engine));
+  new Set(
+    [...compat.rows, ...compat.access_methods.rows, ...compat.not_measured, ...compat.withheld]
+      .filter((r) => r.protocol === proto)
+      .map((r) => r.engine),
+  );
 
 /** The band an engine is in when no tool is picked: its own score. Crashes are counted in the row. */
 function bandByScore(overall: number | null | undefined): Band {

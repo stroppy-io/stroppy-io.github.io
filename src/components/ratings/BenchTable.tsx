@@ -1,6 +1,17 @@
 import {useState, type CSSProperties} from 'react';
 import type {CloudRating} from '../../../plugins/cloud-rating';
-import {CLOUD, engine, lastRun, metricLabel, SCENARIOS, shareUrl, topology, type Group, type RatingRow} from '../landing/rating';
+import {
+  CLOUD,
+  engine,
+  lastRun,
+  metricLabel,
+  SCENARIOS,
+  shareUrl,
+  topology,
+  workloadOf,
+  type Group,
+  type RatingRow,
+} from '../landing/rating';
 import {Picker, summary, variant, type Attribute, type Picks} from '../landing/variant';
 import {engineOfRun} from './fit';
 
@@ -8,8 +19,8 @@ import {engineOfRun} from './fit';
 // lists a rating (stroppy-cloud web/docs/tables-guide.md, "Рейтинг"): the
 // variant picker of the landing's board (a workload, then topology, CPU,
 // disk, scale), then a table of the configurations that ran it there: place,
-// database and topology, the value with a bar against the best, the median,
-// how many runs, the latest; a row opens its run's report in Cloud. Only the
+// database and topology, what the workload ran (users, duration, its variant),
+// the value with a bar against the best, the median, how many runs, the latest; a row opens its run's report in Cloud. Only the
 // engines that speak the protocol, ranked among themselves.
 
 type Props = {ratings: CloudRating; engines: Set<string>; original: string};
@@ -66,6 +77,9 @@ export default function BenchTable({ratings, engines, original}: Props) {
               <th scope="col">
                 <span className="rp-head">Database</span>
               </th>
+              <th scope="col">
+                <span className="rp-head">Load</span>
+              </th>
               <th scope="col" className="rp-c-num">
                 <span className="rp-head">
                   <i className={`rp-dot rp-dot--${kind}`} aria-hidden="true" />
@@ -96,6 +110,10 @@ export default function BenchTable({ratings, engines, original}: Props) {
                     </b>{' '}
                     <span>{topology(r)}</span>
                   </a>
+                </td>
+                <td className="rp-c-load">
+                  {workloadOf(r).load}
+                  {workloadOf(r).variant && <span className="rp-c-load__variant"> · {workloadOf(r).variant}</span>}
                 </td>
                 <td className="rp-c-num">
                   <span className={`rp-num rp-num--${kind}`} style={{'--value': `${Math.min(1, share(r)) * 100}%`} as CSSProperties}>

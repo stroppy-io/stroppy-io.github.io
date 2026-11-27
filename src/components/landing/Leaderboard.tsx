@@ -1,11 +1,17 @@
 import {useState, type CSSProperties, type ReactNode} from 'react';
 import Link from '@docusaurus/Link';
-import {CLOUD, engine, lastRun, SCENARIOS, shareUrl, topology} from './rating';
+import {CLOUD, engine, lastRun, SCENARIOS, shareUrl, topology, workloadOf, type RatingRow} from './rating';
 import useRatings from './useRatings';
 import {Picker, summary, variant, type Attribute, type Picks, type Workload} from './variant';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'});
+
+/** A row's second line: how the database stood, what the workload ran, its variant ("single node · 256 VU · 30 min"). */
+function setup(r: RatingRow): string {
+  const {load, variant} = workloadOf(r);
+  return [topology(r), load, variant].filter(Boolean).join(' · ');
+}
 
 const TROPHY = (
   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -108,11 +114,19 @@ export function TopBoard({more}: {more: {href: string; label: string}}) {
                 <span className="board__db">
                   {engine(r.db_kind)} {r.db_version}
                 </span>
-                <span className="board__setup">{topology(r)}</span>
+                <span className="board__setup" title={setup(r)}>
+                  {setup(r)}
+                </span>
               </span>
               <span className="board__value">
-                {fmt(r.value)}
-                <span className="board__unit"> {r.unit}</span>
+                <span>
+                  {fmt(r.value)}
+                  <span className="board__unit"> {r.unit}</span>
+                </span>
+                <span className="board__stats" title={`median ${fmt(r.median)}, ${r.runs} ${r.runs === 1 ? 'run' : 'runs'}`}>
+                  <span className="board__median">median {fmt(r.median)} · </span>
+                  {r.runs} {r.runs === 1 ? 'run' : 'runs'}
+                </span>
               </span>
               <span className="board__bar" aria-hidden="true" />
             </a>
@@ -127,7 +141,10 @@ export function TopBoard({more}: {more: {href: string; label: string}}) {
                 <span className="board__db">&nbsp;</span>
                 <span className="board__setup">&nbsp;</span>
               </span>
-              <span className="board__value">&nbsp;</span>
+              <span className="board__value">
+                <span>&nbsp;</span>
+                <span className="board__stats">&nbsp;</span>
+              </span>
               <span className="board__bar" />
             </span>
           </li>

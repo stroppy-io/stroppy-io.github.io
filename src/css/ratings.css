@@ -698,6 +698,15 @@ td.rp-c-crash {
   max-width: none;
 }
 
+.rp-c-load {
+  font-size: 13px;
+  color: var(--st-muted);
+}
+
+.rp-c-load__variant {
+  color: var(--st-text);
+}
+
 .rp-bench__where {
   margin: 0.75rem 0 0;
 }

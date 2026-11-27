@@ -94,11 +94,52 @@ const onStand = ({machines}: RatingRow['hardware']) =>
 
 const sumRuns = (rows: RatingRow[]) => rows.reduce((n, r) => n + r.runs, 0);
 
-/** The database's own machines: the first group of a hardware class; the rest stand beside it. */
-const hardwareKey = (row: RatingRow) => {
-  const m = row.hardware.machines[0];
-  return m ? `${m.count}x${m.cpu}c${m.memory_gb}g:${m.platform ?? ''}:${m.disk_type ?? ''}` : row.hardware.key;
-};
+/** The nodes that hold the database; what stands beside them (a proxy, etcd, an MPP coordinator) does not. */
+const DB_ROLES = ['db', 'db-replica', 'db-compute'];
+
+const nodes = (row: RatingRow, role: string) => row.topology.nodes.filter((n) => n.role === role).reduce((a, n) => a + n.count, 0);
+
+/**
+ * The database's own machines: the leading groups of the hardware, as many
+ * machines as the topology has database nodes (the API lists them first);
+ * YDB's storage and compute nodes both count.
+ */
+function dbMachines(row: RatingRow): Machine[] {
+  let left = DB_ROLES.reduce((n, role) => n + nodes(row, role), 0);
+  const out: Machine[] = [];
+  for (const m of row.hardware.machines) {
+    if (left <= 0) break;
+    out.push(m);
+    left -= m.count;
+  }
+  return out.length ? out : row.hardware.machines.slice(0, 1);
+}
+
+/** The database machines as one key: rows on different database hardware are never ranked together. */
+const hardwareKey = (row: RatingRow) =>
+  dbMachines(row)
+    .map((m) => `${m.count}x${m.cpu}c${m.memory_gb}g:${m.platform ?? ''}:${m.disk_type ?? ''}`)
+    .join('+') || row.hardware.key;
+
+/**
+ * What the workload ran besides its scale, from its name: "256 VU · 30 min",
+ * "4 query streams"; and its variant, the part of the trailing parenthesis
+ * after the driver ("8 load workers"), when there is one.
+ */
+export function workloadOf(row: RatingRow): {load: string; variant: string} {
+  const paren = /\(([^)]*)\)\s*$/.exec(row.workload_name);
+  const variant = paren ? paren[1].split(',').slice(1).join(',').trim() : '';
+  const base = paren ? row.workload_name.slice(0, paren.index).trim() : row.workload_name;
+  const load = base
+    .split(' · ')
+    .slice(1)
+    .map((part) => {
+      const streams = /Sq=(\d+)/.exec(part);
+      return streams ? `${streams[1]} query streams` : part;
+    })
+    .join(' · ');
+  return {load, variant};
+}
 
 /** The rows split by topology, hardware and scale, each ranked within itself; most runs first, the latest run breaking a tie. */
 export function groupsOf(all: RatingRow[]): Group[] {
@@ -109,12 +150,13 @@ export function groupsOf(all: RatingRow[]): Group[] {
   }
   return [...byKey.entries()]
     .map(([key, rows]): Group => {
-      // Best first across the merged classes; a setup listed twice keeps its best row.
+      // Best first across the merged classes; a configuration listed twice keeps its best row.
       const seen = new Set<string>();
       const unique = [...rows]
         .sort((a, b) => a.rank - b.rank)
         .filter((r) => {
-          const id = `${r.db_kind} ${r.db_version} ${topology(r)}`;
+          // The workload's name too: a variant of it ("8 load workers") is a configuration of its own.
+          const id = `${r.db_kind} ${r.db_version} ${topology(r)} ${r.workload_name}`;
           return seen.has(id) ? false : (seen.add(id), true);
         });
       return {
@@ -133,26 +175,28 @@ export function groupsOf(all: RatingRow[]): Group[] {
 
 /**
  * A topology's short name, from the database's own nodes: "1 node", "3 nodes",
- * "1+2 replicas", "MPP 1+4". What stood beside them (a proxy, etcd) is in each
+ * "1+2 replicas", "3+3 compute" (storage and compute nodes), "MPP 1+4". What stood beside them (a proxy, etcd) is in each
  * row's own topology line.
  */
 export function topologyName(row: RatingRow): string {
-  const count = (role: string) => row.topology.nodes.filter((n) => n.role === role).reduce((a, n) => a + n.count, 0);
-  const db = count('db'),
-    replicas = count('db-replica');
-  if (count('coordinator')) return `MPP 1+${db}`;
+  const db = nodes(row, 'db'),
+    replicas = nodes(row, 'db-replica'),
+    compute = nodes(row, 'db-compute');
+  if (nodes(row, 'coordinator')) return `MPP 1+${db}`;
+  if (compute) return `${db}+${compute} compute`;
   if (replicas) return `1+${replicas} ${replicas === 1 ? 'replica' : 'replicas'}`;
   return db > 1 ? `${db} nodes` : '1 node';
 }
 
-/** The database machines' CPU in a word: "standard" or "compute-optimized". */
-const cpuOf = (row: RatingRow) => (row.hardware.machines[0]?.platform?.startsWith('highfreq') ? 'compute-optimized' : 'standard');
+const distinct = (xs: string[]) => [...new Set(xs)];
 
-/** Their disk in a word: "io-m3", "non-replicated". */
-function diskOf(row: RatingRow): string {
-  const disk = row.hardware.machines[0]?.disk_type;
-  return disk ? (DISKS[disk] ?? disk).replace(/ SSD$/, '') : 'any';
-}
+/** The database machines' CPU in a word: "standard", "compute-optimized", or both where they differ. */
+const cpuOf = (row: RatingRow) =>
+  distinct(dbMachines(row).map((m) => (m.platform?.startsWith('highfreq') ? 'compute-optimized' : 'standard'))).join(' + ');
+
+/** Their disks in a word: "io-m3", "non-replicated", "io-m3 + non-replicated" where they differ. */
+const diskOf = (row: RatingRow) =>
+  distinct(dbMachines(row).map((m) => (m.disk_type ? (DISKS[m.disk_type] ?? m.disk_type).replace(/ SSD$/, '') : 'any'))).join(' + ');
 
 const ENGINES: Record<string, string> = {
   postgres: 'PostgreSQL',
@@ -179,21 +223,24 @@ export const engine = (kind: string) => ENGINES[kind] ?? kind;
 
 /**
  * How the database stood: "single node", "3 nodes · ProxySQL",
- * "primary + 2 replicas · HAProxy · 3× etcd", "coordinator + 4 segment hosts".
+ * "primary + 2 replicas · HAProxy · 3× etcd", "3 storage + 3 compute nodes",
+ * "coordinator + 4 segment hosts".
  */
 export function topology(row: RatingRow): string {
-  const count = (role: string) => row.topology.nodes.filter((n) => n.role === role).reduce((a, n) => a + n.count, 0);
-  const db = count('db'),
-    replicas = count('db-replica');
-  const head = count('coordinator')
+  const db = nodes(row, 'db'),
+    replicas = nodes(row, 'db-replica'),
+    compute = nodes(row, 'db-compute');
+  const head = nodes(row, 'coordinator')
     ? `coordinator + ${db} segment hosts`
-    : db > 1
-      ? `${db} nodes`
-      : replicas
-        ? `primary + ${replicas} ${replicas === 1 ? 'replica' : 'replicas'}`
-        : 'single node';
+    : compute
+      ? `${db} storage + ${compute} compute nodes`
+      : db > 1
+        ? `${db} nodes`
+        : replicas
+          ? `primary + ${replicas} ${replicas === 1 ? 'replica' : 'replicas'}`
+          : 'single node';
   const extra = row.topology.nodes
-    .filter((n) => n.count > 0 && !['db', 'db-replica', 'coordinator', 'runner'].includes(n.role))
+    .filter((n) => n.count > 0 && ![...DB_ROLES, 'coordinator', 'runner'].includes(n.role))
     .map((n) => (n.count > 1 ? `${n.count}× ${engine(n.engine)}` : engine(n.engine)));
   return [head, ...extra].join(' · ');
 }
@@ -216,15 +263,24 @@ const PLATFORMS: Record<string, string[]> = {
   'amd-v1': ['AMD Zen 3'],
 };
 
-/** The database machine as short tags: ["32 vCPU", "128 GB", "Intel Ice Lake", "non-replicated SSD"]. */
+/**
+ * The database machines as short tags: ["32 vCPU", "128 GB", "Intel Ice Lake",
+ * "non-replicated SSD"]; several machines of one size read "6 × 32 vCPU",
+ * of different sizes "3 × 32 + 3 × 16 vCPU".
+ */
 export function machineTags(row: RatingRow): string[] {
-  const m = row.hardware.machines[0];
-  if (!m) return [row.hardware.key];
+  const ms = dbMachines(row);
+  if (ms.length === 0) return [row.hardware.key];
+  const total = ms.reduce((n, m) => n + m.count, 0);
+  const one = (key: 'cpu' | 'memory_gb', unit: string) =>
+    distinct(ms.map((m) => String(m[key]))).length === 1
+      ? `${total > 1 ? `${total} × ` : ''}${ms[0][key]} ${unit}`
+      : `${ms.map((m) => `${m.count} × ${m[key]}`).join(' + ')} ${unit}`;
   return [
-    m.count > 1 ? `${m.count} × ${m.cpu} vCPU` : `${m.cpu} vCPU`,
-    `${m.memory_gb} GB`,
-    ...(m.platform ? (PLATFORMS[m.platform] ?? [m.platform]) : []),
-    ...(m.disk_type ? [DISKS[m.disk_type] ?? m.disk_type] : []),
+    one('cpu', 'vCPU'),
+    one('memory_gb', 'GB'),
+    ...distinct(ms.flatMap((m) => (m.platform ? (PLATFORMS[m.platform] ?? [m.platform]) : []))),
+    ...distinct(ms.flatMap((m) => (m.disk_type ? [DISKS[m.disk_type] ?? m.disk_type] : []))),
   ];
 }
 

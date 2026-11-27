@@ -176,8 +176,9 @@ src/pages/ratings.tsx     database ratings: two segmented switches, the protocol
                           with the tools on the engine and its runs. Under it, folded: forks against
                           their product, storage engines, what is held back, corrections (#rp-forks,
                           #rp-storage, #rp-held, #rp-errata open them). Benchmarks: Stroppy Cloud's
-                          rating of the protocol's engines, the board's variant picker over a table of
-                          place, database, value, median, runs, latest run (BenchTable). Every choice
+                          rating of the protocol's engines (held-back conformity rows count: a run is
+                          speed), the board's variant picker over a table of place, database, load,
+                          value, median, runs, latest run (BenchTable). Every choice
                           in the query string (?proto=mysql&view=speed&tool=psycopg&q=&sort=&dir=&db=),
                           so the Benchmarks menu links into it (src/css/ratings.css)
 src/components/ratings/   fit.ts: a protocol's tools and engines, a tool's fit on an engine, the bands,
@@ -204,18 +205,21 @@ src/components/landing/   published-data pieces: the rating board (TopBoard: a v
                           one width and a segmented control of every option the workload has after it,
                           the ones the choices above rule out struck out; a line with the rest of the machine
                           and the metric; each table one topology, hardware and scale, never mixed,
-                          defaulting to the choice with the most runs; places in gold, silver and
-                          bronze; one height whatever is chosen, down to a 360px phone; data through
+                          defaulting to the choice with the most runs; a row: the database, how it stood
+                          and what the workload ran (users, duration, its variant), the value with its
+                          median and runs; places in gold, silver and bronze; one height whatever is chosen, down to a 360px phone; data through
                           useRatings, shared with /ratings), the compatibility
                           spread (CompatSpread: a protocol's engines, a bar each, the line at 80), the
                           client-speed plot from blog data (Charts, evidence.tsx), the rating client
 plugins/cloud-rating.ts   copies Stroppy Cloud's public rating into the build for the hero and /ratings:
                           every scenario in SCENARIOS (src/components/landing/rating.ts), its rows in
-                          groups (groupsOf): one topology ("1 node", "3 nodes", "1+2 replicas", "MPP
-                          1+4"), one kind of database hardware (machines, CPU platform, disk; machines
-                          beside the database such as a proxy do not split groups) and one scale; a row
-                          is a configuration's best run in 30 days, one per database, version and
-                          topology, ranked by the scenario's own metric, whose unit and direction come
+                          groups (groupsOf): one topology ("1 node", "3 nodes", "1+2 replicas", "3+3
+                          compute", "MPP 1+4"), one kind of database hardware (the machines of every
+                          database node, storage and compute alike: CPU platform, disk; machines
+                          beside the database such as a proxy or an MPP coordinator do not split
+                          groups) and one scale; a row is a configuration's best run in 30 days, one
+                          per database, version, topology and workload (a variant such as "8 load
+                          workers" is a row of its own), ranked by the scenario's own metric, whose unit and direction come
                           from the API; /ratings reads TPC-C against the original on the single
                           32 vCPU · 128 GB group with the most runs
 plugins/conformity.ts     every engine's overall score per protocol, for the landing's numbers and spread

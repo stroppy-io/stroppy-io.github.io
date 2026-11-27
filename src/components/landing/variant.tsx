@@ -65,6 +65,9 @@ const FACETS = [
   {key: 'scale', label: 'Scale', of: (g: Group) => String(g.scaleFactor ?? '')},
 ] as const;
 
+/** The database nodes a topology's short name counts: "3+3 compute" is 6, "MPP 1+4" is 5. */
+const nodeCount = (name: string): number => [...name.matchAll(/\d+/g)].reduce((n, m) => n + Number(m[0]), 0);
+
 export type Picks = Partial<Record<(typeof FACETS)[number]['key'], string>>;
 
 /**
@@ -78,6 +81,8 @@ export function variant(workload: Workload, groups: Group[], picks: Picks, onPic
   const attributes = FACETS.map((f): Attribute => {
     const all = distinct(groups.map(f.of));
     if (f.key === 'scale') all.sort((x, y) => Number(x) - Number(y));
+    // Topologies by how many database nodes they stand on ("1 node", "1+1 replica", "1+2 replicas", "3+3 compute").
+    if (f.key === 'topology') all.sort((x, y) => nodeCount(x) - nodeCount(y) || x.localeCompare(y));
     const here = distinct(left.map(f.of));
     const picked = picks[f.key];
     const value = picked !== undefined && here.includes(picked) ? picked : here[0];
