@@ -150,6 +150,16 @@ export function workloadOf(row: RatingRow): {load: string; variant: string} {
 }
 
 /** The rows split by topology, hardware and scale, each ranked within itself; most runs first, the latest run breaking a tie. */
+/**
+ * Disks the cloud team retired: every new run stands on non-replicated SSD,
+ * and the io-m3 stands are gone. Their runs stay in the API's 30-day window
+ * for a while, but the site does not offer them (stroppy-cloud, 2026-11-30;
+ * the user's decision). A mixed class counts as retired when any part is.
+ */
+const RETIRED_DISKS = ['io-m3'];
+
+const retired = (g: Group) => g.disk.split(' + ').some((d) => RETIRED_DISKS.includes(d));
+
 export function groupsOf(all: RatingRow[]): Group[] {
   const byKey = new Map<string, RatingRow[]>();
   for (const r of all) {
@@ -178,6 +188,7 @@ export function groupsOf(all: RatingRow[]): Group[] {
         rows: unique.map((r, i) => ({...r, rank: i + 1})),
       };
     })
+    .filter((g) => !retired(g))
     .sort((a, b) => b.runs - a.runs || lastRun(b.rows).localeCompare(lastRun(a.rows)));
 }
 

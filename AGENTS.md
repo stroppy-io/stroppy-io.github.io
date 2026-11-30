@@ -218,7 +218,9 @@ plugins/cloud-rating.ts   copies Stroppy Cloud's public rating into the build fo
                           compute", "MPP 1+4"), one kind of database hardware (the machines of every
                           database node, storage and compute alike: CPU platform, disk; machines
                           beside the database such as a proxy or an MPP coordinator do not split
-                          groups) and one scale; a row is a configuration's best run in 30 days, one
+                          groups) and one scale; retired disks (io-m3, and mixed classes holding it)
+                          are not offered while their runs age out of the API window; a row is a
+                          configuration's best run in 30 days, one
                           per database, version, topology and workload (a variant such as "8 load
                           workers" is a row of its own), ranked by the scenario's own metric, whose unit and direction come
                           from the API; /ratings reads TPC-C against the original on the single
