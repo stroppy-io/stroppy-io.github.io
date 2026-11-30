@@ -373,11 +373,12 @@
 }
 
 /* Options as a segmented control, the workload tabs' look: a frame, the
-   chosen option raised. Every frame takes the line's width, so a frame whose
-   options wrap stands in line with the rest. */
+   chosen option raised, sized to its options; every frame starts at the same
+   place, after the name column. */
 .picker__options {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
+  justify-self: start;
   max-width: 100%;
   padding: 2px;
   border: 1px solid var(--st-line);
