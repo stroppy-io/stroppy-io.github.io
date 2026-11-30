@@ -135,8 +135,16 @@ export function workloadOf(row: RatingRow): {load: string; variant: string} {
     .slice(1)
     .map((part) => {
       const streams = /Sq=(\d+)/.exec(part);
-      return streams ? `${streams[1]} query streams` : part;
+      if (streams) return `${streams[1]} query streams`;
+      // A part may carry the metric's own name ("full, QphH@SF"); the metric
+      // is already on the board's summary line, so keep only the schedule.
+      return part
+        .split(',')
+        .map((t) => t.trim())
+        .filter((t) => !/^Qph[A-Z]+@SF/.test(t))
+        .join(', ');
     })
+    .filter(Boolean)
     .join(' · ');
   return {load, variant};
 }
