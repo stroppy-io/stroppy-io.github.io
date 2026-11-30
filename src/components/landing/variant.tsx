@@ -1,4 +1,4 @@
-import {useId} from 'react';
+import {useEffect, useId, useRef} from 'react';
 import {machineTags, metricLabel, SCENARIOS, type Group, type Metric} from './rating';
 
 // The variant picker of the published rating: a workload, then where it ran
@@ -13,6 +13,12 @@ export type Attribute = {label: string; options: Option[]; value: string; onPick
 /** An attribute: its name, then its options as a segmented control. */
 function Choice({attribute: a}: {attribute: Attribute}) {
   const id = useId();
+  const chosen = useRef<HTMLButtonElement>(null);
+  // A control scrolls sideways when its options do not fit; keep the chosen
+  // one in view when the choice changes from elsewhere.
+  useEffect(() => {
+    chosen.current?.scrollIntoView({inline: 'nearest', block: 'nearest'});
+  }, [a.value]);
   return (
     <div className="picker__attr" role="group" aria-labelledby={id}>
       <span id={id} className="picker__label">
@@ -24,6 +30,7 @@ function Choice({attribute: a}: {attribute: Attribute}) {
             key={o.id}
             type="button"
             className="picker__option"
+            ref={o.id === a.value ? chosen : undefined}
             aria-pressed={o.id === a.value}
             disabled={!o.available}
             onClick={() => a.onPick(o.id)}>

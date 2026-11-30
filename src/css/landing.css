@@ -374,12 +374,16 @@
 
 /* Options as a segmented control, the workload tabs' look: a frame, the
    chosen option raised, sized to its options; every frame starts at the same
-   place, after the name column. */
+   place, after the name column. One line always: options that do not fit
+   scroll sideways inside the frame instead of wrapping into a ragged second
+   row. */
 .picker__options {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-self: start;
   max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
   padding: 2px;
   border: 1px solid var(--st-line);
   border-radius: var(--st-radius-md);

@@ -203,7 +203,8 @@ src/components/vendors/   vendors.ts: the two issue forms opened in stroppy-io/s
 src/components/landing/   published-data pieces: the rating board (TopBoard: a variant picker (variant.tsx, shared with /ratings' benchmarks), the
                           workload, topology, CPU, disk and scale a line each, the name in a column of
                           one width and a segmented control of every option the workload has after it,
-                          the ones the choices above rule out struck out; a line with the rest of the machine
+                          one line that scrolls sideways when the options do not fit (the chosen one
+                          kept in view), the ones the choices above rule out struck out; a line with the rest of the machine
                           and the metric; each table one topology, hardware and scale, never mixed,
                           defaulting to the choice with the most runs; a row: the database, how it stood
                           and what the workload ran (users, duration, its variant), the value with its
