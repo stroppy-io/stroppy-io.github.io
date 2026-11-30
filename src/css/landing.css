@@ -460,14 +460,24 @@
 }
 
 .board__rows {
-  margin: 0;
-  padding: 0;
   list-style: none;
   /* The rows scroll inside the board: the picker, the table and the foot
-     together fit a screen, whatever the workload's row count. */
+     together fit a screen, whatever the workload's row count. The box reaches
+     half a rem past the head on each side, so a row's own negative margins
+     (its hover background) stay inside it: no sideways scroll, and the
+     scrollbar stands off the numbers by the row's padding. */
+  margin: 0 -0.5rem;
+  padding: 0 0.5rem;
   max-height: min(52vh, 34rem);
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* Inside the scroll box a row keeps its left reach but not the right: the
+   numbers stand a rem off the scrollbar. */
+.board__rows .board__row {
+  margin-right: 0;
 }
 
 /* Gold, silver and bronze: the place's icon and its bar. */
