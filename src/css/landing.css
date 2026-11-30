@@ -463,6 +463,11 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  /* The rows scroll inside the board: the picker, the table and the foot
+     together fit a screen, whatever the workload's row count. */
+  max-height: min(52vh, 34rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* Gold, silver and bronze: the place's icon and its bar. */
